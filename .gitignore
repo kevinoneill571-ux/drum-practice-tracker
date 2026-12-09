@@ -1,0 +1,5 @@
+# personal lesson content stays local
+app/lessons.js
+transcripts/
+.venv/
+.DS_Store

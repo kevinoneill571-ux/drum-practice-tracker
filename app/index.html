@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drum Practice Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a focused practice-room tool, crisp and encouraging, no fuss.
+   IDEA: the drummer's practice card on the music stand — every exercise wears its tempo like a metronome readout.
+   PICTURE: the board of current assignments, each with a large BPM and a tempo track from start to goal.
+   COLOUR and TYPE: drumhead white, stick-black ink, stick-tape red accent, brass for goals; Barlow Condensed numerals + Barlow.
+   LAYOUT: modest top bar with week strip, then the board; library and lessons as hanging-date lists. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#141414,#efefec);--mute:light-dark(#686868,#9a9a96);--line:light-dark(#e4e4e0,#2c2c2a);--card:light-dark(#f6f6f3,#1b1b1a);--red:light-dark(#d1262f,#ff4b52);--brass:light-dark(#a67c18,#d9ac45);--ok:light-dark(#2f7d4f,#5cc489)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:28px}h3{font-size:22px}
+a{color:inherit}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:none;cursor:pointer;font-weight:600}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.ghost{border-color:var(--line)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;width:100%}
+header{border-top:6px solid var(--ink);padding:20px max(5vw,16px) 0;display:grid;gap:16px}
+.top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+.stats{display:flex;gap:24px;flex-wrap:wrap}.stat .num{font-size:34px;display:block}.stat small{color:var(--mute);font-size:13px}
+nav{display:flex;gap:4px;border-bottom:1.5px solid var(--line);overflow-x:auto}
+nav a{flex:none;padding:12px 14px;text-decoration:none;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1.5px}
+nav a[aria-current=page]{color:var(--ink);border-color:var(--red)}
+main{padding:24px max(5vw,16px) 64px;max-width:1240px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:420px;width:100%}
+.day{text-align:center;font-size:13px;color:var(--mute)}.day i{display:block;height:44px;background:var(--card);border-radius:4px;position:relative;overflow:hidden;margin-bottom:3px}
+.day i b{position:absolute;inset:auto 0 0;background:var(--red)}.day.today{color:var(--ink);font-weight:600}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px;margin-top:16px}
+.card{background:var(--card);border-radius:12px;padding:18px;display:grid;gap:12px;align-content:start;border:1px solid var(--line)}
+.card .cat{font-size:13px;color:var(--mute)}
+.card h3 a{text-decoration:none}.card h3 a:hover{text-decoration:underline}
+.tempo{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.tempo .num{font-size:52px;color:var(--red)}.tempo span{color:var(--mute);white-space:nowrap}
+.track{position:relative;height:10px;background:var(--line);border-radius:5px}
+.track b{position:absolute;left:0;top:0;bottom:0;background:var(--red);border-radius:5px}
+.track em{position:absolute;top:-5px;width:3px;height:20px;background:var(--brass)}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;border:1.5px solid currentColor;white-space:nowrap}
+.s-new{color:var(--mute)}.s-working{color:var(--red)}.s-solid{color:var(--brass)}.s-mastered{color:var(--ok)}.s-shelved{color:var(--mute);border-style:dashed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{color:var(--mute);font-size:15px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 4px}.tools input{max-width:280px}.tools select{width:auto}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lesson{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 24px;padding:22px 0;border-top:1.5px solid var(--line)}
+.lesson .d .num{font-size:36px;display:block}.lesson .d small{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:14px;padding:4px 10px;border-radius:6px;background:var(--card);border:1px solid var(--line);text-decoration:none}
+blockquote{margin:6px 0;padding-left:12px;border-left:3px solid var(--brass);font-size:15px}blockquote time{color:var(--mute);font-size:13px;margin-right:6px;font-variant-numeric:tabular-nums}
+.detail{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;margin-top:16px}
+.fig{position:relative;min-height:240px;background:var(--card);border-radius:12px;border:1px solid var(--line)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.sec{display:grid;gap:10px;margin-bottom:26px}
+.empty{padding:28px;border:1.5px dashed var(--line);border-radius:12px;color:var(--mute)}
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;place-items:center;padding:16px;z-index:5}.modal.on{display:grid}
+.sheet{background:var(--bg);border-radius:14px;padding:22px;width:min(460px,100%);display:grid;gap:12px;max-height:92vh;overflow:auto}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.feel{display:flex;gap:6px}.feel button{flex:1;padding:0}.feel button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;gap:12px;align-items:center;z-index:6}.toast.on{display:flex}.toast button{border-color:var(--bg);min-height:36px}
+.plan{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:20px}.plan summary{cursor:pointer;min-height:32px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px;margin-top:12px}.pb{border-left:3px solid var(--red);padding:2px 0 2px 10px}.pb .num{font-size:30px;margin-right:4px}.pb small{color:var(--mute)}
+.rules{margin:12px 0 0;padding-left:20px;color:var(--mute);font-size:15px}
+.banner{padding:10px 14px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:15px;margin-bottom:12px}
+@media(max-width:760px){.detail{grid-template-columns:minmax(0,1fr)}.lesson{grid-template-columns:minmax(0,1fr)}.lesson .d .num{font-size:28px;display:inline;margin-right:8px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.track b{transition:width .5s ease}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header>
+  <div class="top">
+    <div><h1>Drum practice</h1><div class="note" id="subtitle">Lessons · assignments, tempos and practice log</div></div>
+    <div class="stats">
+      <div class="stat"><span class="num" id="stWeek">0</span><small>minutes this week</small></div>
+      <div class="stat"><span class="num" id="stStreak">0</span><small>day streak</small></div>
+      <div class="stat"><span class="num" id="stActive">0</span><small>on the stand</small></div>
+    </div>
+    <div class="week" id="week" aria-label="Minutes practised, last 7 days"></div>
+  </div>
+  <nav aria-label="Views"><a href="#today">On the stand</a><a href="#exercises">All exercises</a><a href="#lessons">Lessons</a><a href="#log">Practice log</a></nav>
+</header>
+<main id="view"><p class="note">Loading your practice data…</p></main>
+
+<div class="modal" id="logModal" role="dialog" aria-modal="true" aria-labelledby="logTitle">
+  <form class="sheet" id="logForm">
+    <h2 id="logTitle">Log practice</h2>
+    <label>Exercise<select id="fEx" required></select></label>
+    <div class="grid2">
+      <label>Minutes<input id="fMin" type="number" min="1" max="600" inputmode="numeric" required></label>
+      <label>Top clean tempo (BPM)<input id="fBpm" type="number" min="20" max="400" inputmode="numeric"></label>
+    </div>
+    <label>Date<input id="fDate" type="date" required></label>
+    <div><div style="font-size:14px;font-weight:600;margin-bottom:4px">How did it feel?</div>
+      <div class="feel" id="fFeel"><button type="button" data-v="1">Rough</button><button type="button" data-v="2">Getting there</button><button type="button" data-v="3">Solid</button></div></div>
+    <label>Notes<textarea id="fNote" rows="3" placeholder="What clicked, what to fix next time"></textarea></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="fCancel">Cancel</button><button class="pri">Save</button></div>
+  </form>
+</div>
+<div class="modal" id="exModal" role="dialog" aria-modal="true" aria-labelledby="exTitle">
+  <form class="sheet" id="exForm">
+    <h2 id="exTitle">Add an exercise</h2>
+    <label>Name<input id="eName" required maxlength="120"></label>
+    <label>Type<select id="eCat"></select></label>
+    <div class="grid2"><label>Start BPM<input id="eStart" type="number" min="20" max="400"></label><label>Goal BPM<input id="eGoal" type="number" min="20" max="400"></label></div>
+    <label>Source / book<input id="eSrc" maxlength="160"></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="eCancel">Cancel</button><button class="pri">Add</button></div>
+  </form>
+</div>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo" type="button">Undo</button></div>
+<input type="file" id="fileIn" accept="image/*,application/pdf" hidden>
+
+<script src="lessons.example.js"></script>
+<script src="lessons.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const today=()=>ymd(new Date());
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmt=s=>{const d=parse(s);return MON[d.getMonth()]+' '+d.getDate()};
+const mmss=t=>Math.floor(t/60)+':'+pad(Math.floor(t%60));
+const STAT=[['new','New'],['working','Working on it'],['solid','Comfortable'],['mastered','Mastered'],['shelved','Shelved']];
+const STATL=Object.fromEntries(STAT);
+const CATS=['Rudiments & hands','Groove','Reading','Song','Etude','Feet & independence','Other'];
+const FEEL={1:'Rough',2:'Getting there',3:'Solid'};
+const S={ex:[],mine:[],lessons:[],prog:{},logs:[],plan:null,err:''};
+let db=null,assets=null,undo=null;
+
+const prog=id=>S.prog[id]||{};
+const status=e=>prog(e.id).status||(e.current?'working':'new');
+const exLogs=id=>S.logs.filter(l=>l.ex===id).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0));
+const lastBpm=e=>{const l=exLogs(e.id).filter(x=>x.bpm);return l.length?l[l.length-1].bpm:(prog(e.id).bpm||e.startBpm||null)};
+const goal=e=>prog(e.id).goal||e.targetBpm||null;
+const onStand=()=>S.ex.filter(e=>['new','working','solid'].includes(status(e))&&(e.current||prog(e.id).status));
+
+function header(){
+  const now=new Date(),days=[];
+  for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(now.getDate()-i);days.push(ymd(d))}
+  const mins=Object.fromEntries(days.map(d=>[d,0]));
+  S.logs.forEach(l=>{if(l.date in mins)mins[l.date]+=Number(l.min)||0});
+  const max=Math.max(30,...Object.values(mins));
+  $('#week').innerHTML=days.map(d=>`<div class="day${d===today()?' today':''}" title="${mins[d]} min"><i><b style="height:${mins[d]/max*100}%"></b></i>${'SMTWTFS'[parse(d).getDay()]}</div>`).join('');
+  $('#stWeek').textContent=Object.values(mins).reduce((a,b)=>a+b,0);
+  const set=new Set(S.logs.map(l=>l.date));let st=0,d=new Date();if(!set.has(ymd(d)))d.setDate(d.getDate()-1);
+  while(set.has(ymd(d))){st++;d.setDate(d.getDate()-1)}
+  $('#stStreak').textContent=st;$('#stActive').textContent=onStand().length;
+}
+function trackHtml(e){
+  const b=lastBpm(e),g=goal(e);if(!b&&!g)return '';
+  const top=Math.max(b||0,g||0)*1.12;
+  return `<div class="track" aria-label="Tempo ${b||'–'} of goal ${g||'–'} BPM"><b style="width:${(b||0)/top*100}%"></b>${g?`<em style="left:${g/top*100}%"></em>`:''}</div>`;
+}
+function card(e){
+  const s=status(e),b=lastBpm(e),g=goal(e),ls=exLogs(e.id),last=ls[ls.length-1];
+  return `<article class="card"><div class="row" style="justify-content:space-between"><span class="cat">${esc(e.category)}</span><span class="pill s-${s}">${STATL[s]}</span></div>
+  <h3><a href="#ex-${esc(e.id)}">${esc(e.name)}</a></h3>
+  <div class="tempo"><span class="num">${b?esc(b):'—'}</span><span>BPM${g?` · goal ${esc(g)}`:''}</span></div>${trackHtml(e)}
+  ${e.focus?`<div class="note">${esc(e.focus)}</div>`:''}
+  <div class="note">${last?`Last practised ${fmt(last.date)} · ${ls.reduce((a,l)=>a+(Number(l.min)||0),0)} min total`:'Not practised yet'}</div>
+  <div class="row"><button class="pri" data-log="${esc(e.id)}">Log practice</button>${e.sheet||(prog(e.id).sheets||[]).length?`<a class="chip" href="${sheetUrl(e)}" target="_blank" rel="noopener">Sheet music</a>`:''}</div></article>`;
+}
+const sheetUrl=e=>{const own=(prog(e.id).sheets||[])[0];return esc('/_blob/'+(e.sheet||own.id))};
+
+function vToday(){
+  const list=onStand().sort((a,b)=>(b.lastAssigned||'').localeCompare(a.lastAssigned||''));
+  const last=[...S.lessons].sort((a,b)=>b.date.localeCompare(a.date))[0];
+  return `${last?`<div class="banner">Latest lesson <a href="#lessons">${fmt(last.date)}</a>: ${esc(last.summary||'')}</div>`:''}
+  ${planHtml()}
+  <div class="row" style="justify-content:space-between"><h2>On the stand</h2><button class="ghost" id="addEx">Add exercise</button></div>
+  ${list.length?`<div class="board">${list.map(card).join('')}</div>`:`<div class="empty">Nothing assigned yet. Exercises from your lessons appear here once they're loaded, or add one yourself.</div>`}`;
+}
+function planHtml(){
+  const p=S.plan;if(!p||!(p.blocks||[]).length)return '';
+  return `<details class="plan" open><summary><h3 style="display:inline">${esc(p.title||'Daily plan')}</h3> <span class="note">${esc(p.sub||'')}</span></summary>
+  <div class="pgrid">${p.blocks.map(b=>`<div class="pb"><span class="num">${esc(b.min)}</span><small>min</small><div>${esc(b.text)}</div></div>`).join('')}</div>
+  ${(p.rules||[]).length?`<ul class="rules">${p.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}</details>`;
+}
+function vLibrary(){
+  return `<div class="row" style="justify-content:space-between"><h2>All exercises</h2><button class="ghost" id="addEx">Add exercise</button></div>
+  <div class="tools"><input id="q" type="search" placeholder="Search exercises" aria-label="Search exercises" value="${esc(F.q)}">
+  <select id="fs" aria-label="Filter by status"><option value="">Any status</option>${STAT.map(([k,v])=>`<option value="${k}"${F.s===k?' selected':''}>${v}</option>`).join('')}</select>
+  <select id="fc" aria-label="Filter by type"><option value="">Any type</option>${CATS.map(c=>`<option${F.c===c?' selected':''}>${c}</option>`).join('')}</select></div>
+  <div id="libT">${libTable()}</div>`;
+}
+const F={q:'',s:'',c:''};
+function libTable(){
+  const q=F.q.toLowerCase();
+  const rows=S.ex.filter(e=>(!q||(e.name+' '+(e.source||'')).toLowerCase().includes(q))&&(!F.s||status(e)===F.s)&&(!F.c||e.category===F.c))
+    .sort((a,b)=>(b.lastAssigned||'').localeCompare(a.lastAssigned||''));
+  if(!rows.length)return `<div class="empty">No exercises match.</div>`;
+  return `<table class="stack"><thead><tr><th>Exercise</th><th>Type</th><th>Status</th><th>Assigned</th><th style="text-align:right">BPM</th><th style="text-align:right">Minutes</th></tr></thead><tbody>${rows.map(e=>{
+    const m=exLogs(e.id).reduce((a,l)=>a+(Number(l.min)||0),0),b=lastBpm(e),g=goal(e);
+    return `<tr><td><a href="#ex-${esc(e.id)}">${esc(e.name)}</a></td><td>${esc(e.category)}</td><td><span class="pill s-${status(e)}">${STATL[status(e)]}</span></td><td>${e.firstAssigned?fmt(e.firstAssigned):''}</td><td class="n">${b?esc(b):'–'}${g?' / '+esc(g):''}</td><td class="n">${m}</td></tr>`}).join('')}</tbody></table>`;
+}
+function vDetail(id){
+  const e=S.ex.find(x=>x.id===id);if(!e)return `<div class="empty">That exercise isn't here. <a href="#exercises">See all exercises</a>.</div>`;
+  const p=prog(id),ls=exLogs(id),mins=ls.reduce((a,l)=>a+(Number(l.min)||0),0);
+  const lessons=S.lessons.filter(l=>(l.items||[]).some(i=>i.ex===id)).sort((a,b)=>b.date.localeCompare(a.date));
+  const sheets=[...(e.sheet?[{id:e.sheet,name:e.sheetName||'Sheet music'}]:[]),...(p.sheets||[])];
+  return `<p><a href="#exercises">← All exercises</a></p>
+  <div class="row" style="justify-content:space-between"><div><div class="note">${esc(e.category)}${e.source?' · '+esc(e.source):''}</div><h1>${esc(e.name)}</h1></div>
+  <div class="row"><select id="dStat" aria-label="Status" style="width:auto">${STAT.map(([k,v])=>`<option value="${k}"${status(e)===k?' selected':''}>${v}</option>`).join('')}</select><button class="pri" data-log="${esc(id)}">Log practice</button></div></div>
+  <div class="detail"><div>
+    <div class="tempo"><span class="num">${lastBpm(e)?esc(lastBpm(e)):'—'}</span><span>BPM now</span><span>· goal <input id="dGoal" type="number" min="20" max="400" value="${esc(goal(e)||'')}" aria-label="Goal BPM" style="width:90px;display:inline-block"></span><span>· ${mins} min over ${ls.length} sessions</span></div>
+    <div class="fig" style="margin-top:12px"><svg id="chart" role="img" aria-label="Tempo over time"></svg></div>
+    <div class="sec" style="margin-top:24px"><h3>Sessions</h3>${ls.length?`<table class="stack"><thead><tr><th>Date</th><th style="text-align:right">Min</th><th style="text-align:right">BPM</th><th>Feel</th><th>Notes</th><th></th></tr></thead><tbody>${[...ls].reverse().map(l=>`<tr><td>${fmt(l.date)}</td><td class="n">${esc(l.min)}</td><td class="n">${l.bpm?esc(l.bpm):'–'}</td><td>${FEEL[l.feel]||''}</td><td>${esc(l.note)}</td><td><button class="ghost" data-del="${esc(l.id)}" aria-label="Delete session">Delete</button></td></tr>`).join('')}</tbody></table>`:`<div class="empty">No sessions yet. Log one and your tempo line starts here.</div>`}</div>
+  </div><div>
+    ${e.focus||(e.notes||[]).length?`<div class="sec"><h3>What ${esc(TEACHER)} wants</h3>${e.focus?`<p style="margin:0">${esc(e.focus)}</p>`:''}${(e.notes||[]).map(n=>`<blockquote>${n.date?`<time>${fmt(n.date)}${n.t!=null?' '+mmss(n.t):''}</time>`:''}${esc(n.text)}</blockquote>`).join('')}</div>`:''}
+    <div class="sec"><h3>Sheet music</h3>${!sheets.length&&!(e.files||[]).length?`<div class="note">${e.sheetNeeded?TEACHER_CAP+' sent this one in Zoom chat. Attach your scan here once you have it.':'No sheet attached yet.'}</div>`:''}${sheets.map(s=>`<a class="chip" href="${esc('/_blob/'+s.id)}" target="_blank" rel="noopener">${esc(s.name)}</a>`).join(' ')}
+      ${assets?`<div><button class="ghost" id="upSheet">Attach a scan or PDF</button></div>`:''}</div>
+    ${(e.files||[]).length?`<div class="sec"><h3>On your drive</h3><div class="note">SanDisk SSD › Drum Lessons › Exercises:</div><div class="chips">${e.files.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div></div>`:''}
+    ${(e.tracks||[]).length?`<div class="sec"><h3>Play-along tracks</h3><div class="note">On your SanDisk drive, Drum Lessons/Exercises:</div><div class="chips">${e.tracks.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div></div>`:''}
+    ${lessons.length?`<div class="sec"><h3>Covered in lessons</h3><div class="chips">${lessons.map(l=>`<a class="chip" href="#lessons-${esc(l.date)}">${fmt(l.date)}</a>`).join('')}</div></div>`:''}
+  </div></div>`;
+}
+function drawChart(id){
+  const s=$('#chart');if(!s)return;
+  const pts=exLogs(id).filter(l=>l.bpm).map(l=>({x:parse(l.date).getTime(),y:Number(l.bpm)}));
+  const W=s.clientWidth,H=s.clientHeight,g=Number(goal(S.ex.find(e=>e.id===id)||{}))||0;
+  if(!pts.length){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="15">Log a tempo to start your line</text>`;return}
+  const L=44,R=16,T=18,B=30,x0=Math.min(...pts.map(p=>p.x)),x1=Math.max(...pts.map(p=>p.x))||x0+1;
+  const ys=pts.map(p=>p.y).concat(g?[g]:[]),y0=Math.floor(Math.min(...ys)*0.9/10)*10,y1=Math.ceil(Math.max(...ys)*1.05/10)*10;
+  const X=v=>x1===x0?L+(W-L-R)/2:L+(v-x0)/(x1-x0)*(W-L-R),Y=v=>T+(1-(v-y0)/((y1-y0)||1))*(H-T-B);
+  const ticks=[y0,Math.round((y0+y1)/2),y1];
+  s.innerHTML=ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(t)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${t}</text>`).join('')
+   +(g?`<line x1="${L}" x2="${W-R}" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--brass)" stroke-dasharray="5 4" stroke-width="2"/><text x="${W-R}" y="${Y(g)-6}" text-anchor="end" font-size="12" fill="var(--brass)">goal ${g}</text>`:'')
+   +`<polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="${pts.map(p=>X(p.x)+','+Y(p.y)).join(' ')}"/>`
+   +pts.map(p=>`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="var(--red)"/>`).join('')
+   +(W>520?`<text x="${L}" y="${H-8}" font-size="12" fill="var(--mute)">${fmt(ymd(new Date(x0)))}</text><text x="${W-R}" y="${H-8}" text-anchor="end" font-size="12" fill="var(--mute)">${fmt(ymd(new Date(x1)))}</text>`:'');
+}
+function vLessons(){
+  const ls=[...S.lessons].sort((a,b)=>b.date.localeCompare(a.date));
+  if(!ls.length)return `<div class="empty">No lessons loaded yet.</div>`;
+  const name=id=>(S.ex.find(e=>e.id===id)||{}).name||id;
+  return `<h2>Lessons</h2><p class="note">${ls.length} lessons, newest first. Summaries come from the Zoom recordings.</p>`+ls.map(l=>`<section class="lesson" id="lessons-${esc(l.date)}"><div class="d"><span class="num">${fmt(l.date)}</span><small>${parse(l.date).getFullYear()}</small></div>
+  <div style="display:grid;gap:10px"><h3>${esc(l.title||'Lesson')}</h3>${l.summary?`<p style="margin:0">${esc(l.summary)}</p>`:''}
+  ${(l.items||[]).length?`<div class="chips">${l.items.map(i=>`<a class="chip" href="#ex-${esc(i.ex)}">${esc(name(i.ex))}</a>`).join('')}</div>`:''}
+  ${(l.quotes||[]).map(q=>`<blockquote><time>${q.t!=null?mmss(q.t):''}</time>${esc(q.text)}</blockquote>`).join('')}</div></section>`).join('');
+}
+function vLog(){
+  const ls=[...S.logs].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
+  const name=id=>(S.ex.find(e=>e.id===id)||{}).name||'(removed exercise)';
+  return `<div class="row" style="justify-content:space-between"><h2>Practice log</h2><button class="pri" data-log="">Log practice</button></div>
+  ${ls.length?`<table class="stack" style="margin-top:12px"><thead><tr><th>Date</th><th>Exercise</th><th style="text-align:right">Min</th><th style="text-align:right">BPM</th><th>Feel</th><th>Notes</th></tr></thead><tbody>${ls.map(l=>`<tr><td>${fmt(l.date)}</td><td><a href="#ex-${esc(l.ex)}">${esc(name(l.ex))}</a></td><td class="n">${esc(l.min)}</td><td class="n">${l.bpm?esc(l.bpm):'–'}</td><td>${FEEL[l.feel]||''}</td><td>${esc(l.note)}</td></tr>`).join('')}</tbody></table>`:`<div class="empty" style="margin-top:12px">No practice logged yet. Hit Log practice after your next session.</div>`}`;
+}
+let ro=null;
+function render(){
+  header();
+  const h=location.hash.slice(1)||'today';
+  document.querySelectorAll('nav a').forEach(a=>{const k=a.getAttribute('href').slice(1);a.toggleAttribute('aria-current',h===k||(k==='exercises'&&h.startsWith('ex-'))||(k==='lessons'&&h.startsWith('lessons')));if(a.hasAttribute('aria-current'))a.setAttribute('aria-current','page')});
+  const v=$('#view');
+  const pre=S.err?`<div class="banner">${esc(S.err)}</div>`:'';
+  if(ro){ro.disconnect();ro=null}
+  if(h.startsWith('ex-')){v.innerHTML=pre+vDetail(h.slice(3));const s=$('#chart');if(s){ro=new ResizeObserver(()=>drawChart(h.slice(3)));ro.observe(s)}}
+  else if(h.startsWith('lessons'))v.innerHTML=pre+vLessons();
+  else if(h==='exercises')v.innerHTML=pre+vLibrary();
+  else if(h==='log')v.innerHTML=pre+vLog();
+  else v.innerHTML=pre+vToday();
+  if(h.startsWith('lessons-')){const t=document.getElementById(h);if(t)t.scrollIntoView()}
+}
+window.addEventListener('hashchange',()=>{render();if(!location.hash.startsWith('#lessons-'))scrollTo(0,0)});
+
+/* ---- modals ---- */
+let feel=0;
+function openLog(id){
+  if(!db){toast('Saving needs you to be signed in to Claude.');return}
+  $('#fEx').innerHTML=[...S.ex].sort((a,b)=>a.name.localeCompare(b.name)).map(e=>`<option value="${esc(e.id)}"${e.id===id?' selected':''}>${esc(e.name)}</option>`).join('');
+  $('#fMin').value='';$('#fBpm').value='';$('#fNote').value='';$('#fDate').value=today();feel=0;setFeel();
+  $('#logModal').classList.add('on');$('#fMin').focus();
+}
+const setFeel=()=>$('#fFeel').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.v)===feel)));
+$('#fFeel').addEventListener('click',e=>{const b=e.target.closest('button');if(b){feel=Number(b.dataset.v);setFeel()}});
+const close=()=>document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on'));
+$('#fCancel').onclick=close;$('#eCancel').onclick=close;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)close()}));
+$('#logForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const rec={ex:$('#fEx').value,min:Number($('#fMin').value),bpm:Number($('#fBpm').value)||null,date:$('#fDate').value,feel:feel||null,note:$('#fNote').value.trim().slice(0,1000),ts:Date.now()};
+  close();
+  try{const ref=await db.collection('logs').add(rec);
+    const p=prog(rec.ex);if(!p.status){await setProg(rec.ex,{status:'working'})}
+    toast('Practice saved',async()=>{await ref.delete()})}
+  catch(e){toast(e.code==='quota_exceeded'?'Storage is full — delete old sessions to log more.':'Couldn’t save that session. Try again.')}
+});
+$('#eCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
+$('#exForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const name=$('#eName').value.trim();if(!name)return;
+  const id='my-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'-'+Date.now().toString(36);
+  close();
+  try{await db.doc('exercises/'+id).set({name,category:$('#eCat').value,startBpm:Number($('#eStart').value)||null,targetBpm:Number($('#eGoal').value)||null,source:$('#eSrc').value.trim(),current:true,custom:true,firstAssigned:today(),lastAssigned:today()});location.hash='ex-'+id}
+  catch(e){toast('Couldn’t add that exercise.')}
+});
+async function setProg(id,patch){const body={...prog(id),...patch,updated:Date.now()};S.prog[id]=body;await db.doc('progress/'+id).set(body)}
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-log],[data-del],#addEx,#upSheet');if(!t)return;
+  if(t.matches('[data-log]'))openLog(t.dataset.log);
+  else if(t.id==='addEx'){if(!db){toast('Saving needs you to be signed in to Claude.');return}$('#exForm').reset();$('#exModal').classList.add('on');$('#eName').focus()}
+  else if(t.id==='upSheet')$('#fileIn').click();
+  else if(t.dataset.del){const l=S.logs.find(x=>x.id===t.dataset.del);if(!l)return;const {id,...body}=l;
+    try{await db.doc('logs/'+id).delete();toast('Session deleted',async()=>{await db.doc('logs/'+id).set(body)})}catch(_){toast('Couldn’t delete that session.')}}
+});
+document.addEventListener('change',async e=>{
+  const h=location.hash.slice(4);
+  if(e.target.id==='dStat'&&db){try{await setProg(h,{status:e.target.value});render()}catch(_){toast('Couldn’t save status.')}}
+  if(e.target.id==='dGoal'&&db){const g=Number(e.target.value)||null;try{await setProg(h,{goal:g});render()}catch(_){toast('Couldn’t save goal.')}}
+  if(e.target.id==='fs'){F.s=e.target.value;$('#libT').innerHTML=libTable()}
+  if(e.target.id==='fc'){F.c=e.target.value;$('#libT').innerHTML=libTable()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;$('#libT').innerHTML=libTable()}});
+$('#fileIn').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';const id=location.hash.slice(4);if(!f||!assets)return;
+  toast('Uploading '+f.name+'…');
+  try{const a=await assets.upload(f);await setProg(id,{sheets:[...(prog(id).sheets||[]),{id:a.id,name:f.name}]});toast('Sheet attached');render()}
+  catch(_){toast('Upload failed. Files must be under 20 MB.')}
+});
+function toast(msg,undoFn){
+  $('#toastMsg').textContent=msg;undo=undoFn||null;$('#toastUndo').style.display=undo?'':'none';
+  $('#toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').classList.remove('on'),undo?7000:3500);
+}
+$('#toastUndo').onclick=async()=>{const f=undo;undo=null;$('#toast').classList.remove('on');if(f)try{await f()}catch(_){}};
+
+/* ---- data ---- */
+const CATALOG=window.LESSON_CATALOG||window.LESSON_CATALOG_EXAMPLE||{};
+const TEACHER=CATALOG.teacher||'your teacher';
+const TEACHER_CAP=TEACHER[0].toUpperCase()+TEACHER.slice(1);
+if(CATALOG.teacher)$('#subtitle').textContent='Lessons with '+CATALOG.teacher+' · assignments, tempos and practice log';
+render();
+let CAT={ex:[],lessons:[]};
+function merge(){S.ex=[...CAT.ex,...(S.mine||[]).filter(m=>!CAT.ex.some(c=>c.id===m.id))]}
+Promise.resolve(CATALOG).then(c=>{
+  CAT.ex=Object.entries(c.exercises||{}).map(([id,e])=>({...e,id}));
+  S.lessons=(c.lessons||[]).map(l=>({...l,items:(l.items||[]).map(ex=>({ex})),quotes:(l.quotes||[]).map(([t,text])=>({t,text}))}));
+  S.plan=c.plan||null;merge();render();
+}).catch(()=>{S.err='Couldn\u2019t load the lesson catalog.';render()});
+(async()=>{
+  db=await window.claude?.use?.('db').catch(()=>null)??null;
+  if(!db){S.err='Sign in to Claude to load your lessons and save practice.';render();return}
+  assets=await window.claude.use('assets').catch(()=>null);
+  const timer=setTimeout(()=>{S.err='Can’t reach your practice data yet — showing what’s loaded.';render()},10000);
+  let pending=3;
+  const done=snap=>{if(!snap.metadata.fromCache&&--pending<=0){clearTimeout(timer);if(S.err.startsWith('Can'))S.err=''}};
+  const fail=()=>{clearTimeout(timer);S.err='Some practice data couldn’t load.';render()};
+  const rows=snap=>snap.docs.map(d=>({...d.data(),id:d.id}));
+  db.collection('exercises').onSnapshot(s=>{S.mine=rows(s).filter(e=>e.name);done(s);merge();render()},fail);
+  db.collection('progress').onSnapshot(s=>{S.prog=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));done(s);render()},fail);
+  db.collection('logs').onSnapshot(s=>{S.logs=rows(s);done(s);render()},fail);
+})();
+}
+</script>
+</body></html>
